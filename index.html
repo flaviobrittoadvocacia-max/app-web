@@ -3,19 +3,39 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <script>
-/* Versão do painel para o GitHub Pages: busca os dados no Apps Script
-   sem enviar a conta Google de quem abre (funciona com qualquer conta ou sem login). */
+/* Busca os dados no servidor sem enviar a conta Google de quem abre.
+   O acesso depende da chave que vem no link (#k=...); a chave não fica neste código. */
 (function(){
   var API = 'https://script.google.com/macros/s/AKfycbyAJ_tDfgwdmOkYhE2BUru_Hg3y9Adp9loenkvBDS1LdDZxCuF6mqaCa9Dr0fDtvmN1/exec';
+  var CHAVE = '';
+  try {
+    var m = (location.hash || '').match(/k=([^&]+)/);
+    if (m) { CHAVE = decodeURIComponent(m[1]); try { localStorage.setItem('chave_painel', CHAVE); } catch (e) {} }
+    else { try { CHAVE = localStorage.getItem('chave_painel') || ''; } catch (e) {} }
+  } catch (e) {}
+  function avisoSemAcesso() {
+    var mostrar = function () {
+      if (document.getElementById('__sem_acesso')) return;
+      var d = document.createElement('div'); d.id = '__sem_acesso';
+      d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#111;color:#eee;font:16px sans-serif;text-align:center;padding:24px';
+      d.textContent = 'Acesso não autorizado. Abra o painel pelo link completo enviado pelo escritório.';
+      document.body.appendChild(d);
+    };
+    if (document.body) mostrar(); else document.addEventListener('DOMContentLoaded', mostrar);
+  }
   function chamar(nome, args, ok, falha) {
     fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn: nome, args: args }) })
+      body: JSON.stringify({ fn: nome, args: args, k: CHAVE }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.ok) { if (ok) ok(j.r); }
-        else { var e = new Error((j && j.erro) || 'Falha ao falar com o servidor.'); if (falha) falha(e); else console.error(e); }
+        else {
+          if (j && j.erro === 'Acesso negado.') { try { localStorage.removeItem('chave_painel'); } catch (e) {} avisoSemAcesso(); }
+          var e = new Error((j && j.erro) || 'Falha ao falar com o servidor.'); if (falha) falha(e); else console.error(e);
+        }
       })
       .catch(function (e) { if (falha) falha(e); else console.error(e); });
   }
