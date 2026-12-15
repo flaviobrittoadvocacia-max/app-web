@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<script>
+/* Versão do painel para o GitHub Pages: busca os dados no Apps Script
+   sem enviar a conta Google de quem abre (funciona com qualquer conta ou sem login). */
+(function(){
+  var API = 'https://script.google.com/macros/s/AKfycbyAJ_tDfgwdmOkYhE2BUru_Hg3y9Adp9loenkvBDS1LdDZxCuF6mqaCa9Dr0fDtvmN1/exec';
+  function chamar(nome, args, ok, falha) {
+    fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: nome, args: args }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { if (ok) ok(j.r); }
+        else { var e = new Error((j && j.erro) || 'Falha ao falar com o servidor.'); if (falha) falha(e); else console.error(e); }
+      })
+      .catch(function (e) { if (falha) falha(e); else console.error(e); });
+  }
+  function runner(ok, falha) {
+    return new Proxy({}, { get: function (_, nome) {
+      if (nome === 'withSuccessHandler') return function (h) { return runner(h, falha); };
+      if (nome === 'withFailureHandler') return function (h) { return runner(ok, h); };
+      if (nome === 'withUserObject') return function () { return runner(ok, falha); };
+      return function () { chamar(nome, Array.prototype.slice.call(arguments), ok, falha); };
+    }});
+  }
+  window.google = window.google || {};
+  window.google.script = { run: runner(null, null) };
+})();
+</script>
+
+<meta charset="utf-8">
+<base target="_top">
+<title>Painel Comercial — Leads Digisac</title>
+<style>
+:root {
+  --color-fg: #1f2328; --color-fg-muted: #5f6670; --color-bg: #ffffff; --color-panel: #f5f6f8; --color-border-line: #dde1e6;
+  --color-ok: #1a7f4b; --color-warn: #b26a00; --color-bad: #c62828;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 28px;
+  --cds-pad-xs: 6px; --cds-pad-sm: 10px; --cds-pad-md: 14px; --cds-pad-lg: 18px;
+  --cds-radius: 8px; --cds-font-size-title: 32px; --cds-font-size-body: 15px; --cds-font-size-caption: 13px; --cds-font-weight-medium: 600;
+  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-fg: #ecedee; --color-fg-muted: #a3a9b1; --color-bg: #17181a; --color-panel: #212326; --color-border-line: #34373c; --color-ok: #4cc38a; --color-warn: #f0a640; --color-bad: #f2726f; }
+}
+html, body { margin: 0; background: var(--color-bg); }
+.pc-wrap { max-width: 1320px; margin: 0 auto; padding: clamp(14px, 3vw, 32px); }
+.pc {
+  --fb-blue: #7FB5E0; --fb-steel: #4F87A6; --fb-teal: #24404A; --fb-silver: #BDB5A1; --fb-champ: #E9E4D2;
+  --fb-accent: color-mix(in srgb, var(--fb-steel) 78%, var(--color-fg));
+  display: flex; flex-direction: column; gap: var(--cds-gap-xl);
+  font-family: "Century Gothic", "Futura", "Avenir Next", "Jost", var(--font-anthropic-sans); color: var(--color-fg);
+}
+.fb-band { background: linear-gradient(135deg, #5B5B5E 0%, #3F3F42 55%, #242426 100%); color: var(--fb-champ); border-radius: var(--cds-radius); padding: clamp(18px, 3vw, 34px); }
+.fb-brand { display: flex; align-items: center; gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-lg); }
+.fb-mark { width: 58px; height: 66px; flex: none; }
+.fb-names { min-width: 0; }
+.fb-name { display: block; color: var(--fb-blue); font-size: clamp(20px, 2.6vw, 28px); letter-spacing: .12em; line-height: 1; white-space: nowrap; }
+.fb-sub { display: block; color: var(--fb-champ); font-size: 12px; letter-spacing: .3em; margin-top: 7px; }
+.pc-head h1 { font-family: inherit; font-weight: 400; font-size: var(--cds-font-size-title); letter-spacing: .02em; margin: 0 0 var(--cds-gap-xs); color: #FFFFFF; }
+.pc-lead { margin: 0; color: var(--fb-champ); font-size: var(--cds-font-size-body); max-width: 70ch; }
+.pc-lead b { color: var(--fb-blue); font-weight: 800; }
+.pc-sub { margin: var(--cds-gap-xs) 0 0; color: var(--fb-silver); font-size: var(--cds-font-size-caption); }
+.pc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); }
+.pc-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+.pc-seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-md); border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.pc-seg button + button { border-left: 1px solid var(--color-border-line); }
+.pc-seg button[aria-pressed="true"] { background: var(--fb-steel); color: #FFFFFF; font-weight: var(--cds-font-weight-medium); }
+.pc-date { font: inherit; font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); }
+.pc-win { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pc-win b { font-weight: 800; }
+.pc-live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pc-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-ok); display: inline-block; }
+.pc-live.erro i { background: var(--color-bad); }
+.pc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.pc-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-width: 0; }
+.pc-card .lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pc-card .val { font-family: inherit; font-weight: 800; color: var(--fb-accent); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-card .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pc-sec h2 { display: flex; align-items: center; gap: 12px; font-size: clamp(20px, 2.2vw, 26px); font-weight: 700; letter-spacing: .02em; color: var(--color-fg); margin: 0 0 var(--cds-gap-xs); }
+.pc-sec h2::before { content: ""; width: 12px; height: 12px; flex: none; transform: rotate(45deg); background: linear-gradient(135deg, var(--fb-blue), var(--fb-steel)); border-radius: 2px; }
+.pc-sec .desc { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-md); }
+.fb-top-seg { margin: var(--cds-gap-sm) 0 var(--cds-gap-md); }
+.fb-top-per { margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fb-top-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--cds-gap-lg); align-items: stretch; }
+@media (max-width: 860px) { .fb-top-grid { grid-template-columns: minmax(0, 1fr); } }
+.fb-top-card { position: relative; overflow: hidden; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: calc(var(--cds-radius) * 1.5); padding: clamp(18px, 2.2vw, 28px); display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 210px; }
+.fb-top-card.pos1 { border-color: var(--fb-steel); background: linear-gradient(135deg, color-mix(in srgb, var(--fb-steel) 30%, var(--color-panel)) 0%, var(--color-panel) 70%); }
+.fb-top-card::after { content: ""; position: absolute; right: -40px; bottom: -40px; width: 140px; height: 140px; transform: rotate(45deg); border-radius: 18px; background: linear-gradient(135deg, var(--fb-blue), var(--fb-steel)); opacity: .08; pointer-events: none; }
+.fb-top-card.pos1::after { opacity: .16; width: 200px; height: 200px; }
+.fb-top-pos { align-self: flex-start; display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 999px; font-size: 18px; font-weight: 800; background: var(--fb-silver); color: #242426; }
+.fb-top-card.pos1 .fb-top-pos { background: linear-gradient(135deg, var(--fb-blue), var(--fb-steel)); color: #FFFFFF; }
+.fb-top-nome { font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.fb-top-card.pos1 .fb-top-nome { font-size: clamp(26px, 3vw, 40px); }
+.fb-top-n { font-size: clamp(52px, 5.5vw, 72px); font-weight: 800; line-height: .95; color: var(--fb-accent); font-variant-numeric: tabular-nums; }
+.fb-top-card.pos1 .fb-top-n { font-size: clamp(64px, 7.5vw, 104px); }
+.fb-top-l { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
+.fb-top-l b { color: var(--color-fg); font-weight: 800; }
+.fb-bar { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--fb-silver) 28%, transparent); overflow: hidden; margin-top: auto; }
+.fb-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--fb-steel), var(--fb-blue)); }
+@media (prefers-reduced-motion: no-preference) {
+  .fb-bar i { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+  .fb-top-card, .fb-agent { transition: transform .2s ease, box-shadow .2s ease; }
+  .fb-top-card:hover, .fb-agent:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+}
+.fb-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--cds-gap-lg); min-height: 300px; margin-bottom: var(--cds-gap-lg); }
+.fb-agent { position: relative; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: calc(var(--cds-radius) * 1.5); padding: clamp(18px, 2.2vw, 28px); display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+.fb-agent .fb-hero-n { font-size: clamp(60px, 6vw, 84px); }
+.fb-agent .fb-stat-n { font-size: clamp(24px, 2.2vw, 30px); }
+.fb-taxa { display: flex; flex-direction: column; gap: 6px; }
+.fb-taxa-l { display: flex; justify-content: space-between; gap: 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fb-taxa-l b { color: var(--color-fg); font-weight: 800; font-size: 15px; }
+.fb-taxa .fb-bar { margin-top: 0; }
+.fb-agent.lider { border-color: var(--fb-steel); box-shadow: inset 0 0 0 1px var(--fb-steel); }
+.fb-disp { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 700; min-height: 34px; padding: 6px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--color-ok); color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 12%, transparent); }
+.fb-disp:focus-visible { outline: 2px solid var(--fb-steel); outline-offset: 2px; }
+.fb-disp[disabled] { opacity: .6; cursor: progress; }
+.fb-agent.dormindo .fb-disp { border-color: var(--fb-silver); color: var(--fb-silver); background: color-mix(in srgb, var(--fb-silver) 14%, transparent); }
+.fb-agent.dormindo { border-style: dashed; }
+.fb-agent.dormindo .fb-avatar, .fb-agent.dormindo .fb-hero-n { filter: grayscale(1); opacity: .55; }
+.fb-disp-msg { font-size: var(--cds-font-size-caption); color: var(--color-warn); min-height: 1em; }
+.fb-zzz { position: absolute; top: 14px; left: 62px; pointer-events: none; font-weight: 800; color: var(--fb-blue); display: none; }
+.fb-agent.dormindo .fb-zzz { display: block; }
+.fb-zzz span { position: absolute; left: 0; top: 0; opacity: 0; }
+.fb-zzz span:nth-child(1) { font-size: 14px; }
+.fb-zzz span:nth-child(2) { font-size: 18px; }
+.fb-zzz span:nth-child(3) { font-size: 22px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fb-zzz span { animation: fb-zzz 2.4s ease-in-out infinite; }
+  .fb-zzz span:nth-child(2) { animation-delay: .8s; }
+  .fb-zzz span:nth-child(3) { animation-delay: 1.6s; }
+}
+@media (prefers-reduced-motion: reduce) { .fb-zzz span { opacity: 1; } .fb-zzz span:nth-child(2) { left: 10px; top: -10px; } .fb-zzz span:nth-child(3) { left: 22px; top: -22px; } }
+@keyframes fb-zzz { 0% { opacity: 0; transform: translate(0, 0) rotate(-8deg); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(26px, -30px) rotate(12deg); } }
+.fb-agent-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fb-avatar { width: 72px; height: 72px; border-radius: 50%; flex: none; overflow: hidden; display: grid; place-items: end center; background: #C9CDD2; border: 2px solid #C9CDD2; }
+.fb-avatar svg { width: 100%; height: 100%; display: block; fill: #FFFFFF; }
+.fb-agent-names { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fb-agent-name { font-size: 19px; font-weight: 700; }
+.fb-agent-dep { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); letter-spacing: .04em; }
+.fb-badge { font-size: 12px; font-weight: 700; color: #FFFFFF; background: var(--fb-steel); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.fb-hero { display: flex; align-items: baseline; gap: 8px; }
+.fb-hero-n { font-size: 56px; line-height: 1; font-weight: 800; color: var(--fb-accent); font-variant-numeric: tabular-nums; }
+.fb-hero-l { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
+.fb-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; border-top: 1px solid var(--color-border-line); padding-top: 12px; }
+.fb-stat { display: flex; flex-direction: column; min-width: 0; }
+.fb-stat-n { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-stat-l { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fb-stat.alerta .fb-stat-n { color: var(--color-warn); }
+.pc-tablewrap { overflow-x: auto; }
+.pc-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.pc-table th { text-align: left; font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 2px solid var(--fb-steel); white-space: nowrap; }
+.pc-table td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.pc-table th.n, .pc-table td.n { text-align: right; }
+.pc-table td.n { font-weight: 700; }
+.pc-table tr.tot td { font-weight: var(--cds-font-weight-medium); }
+.pc-warn { color: var(--color-warn); }
+.pc-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-sm) 0; }
+.fb-tabs { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); }
+.fb-tabs button { font: inherit; font-size: var(--cds-font-size-body); letter-spacing: .02em; padding: 10px 18px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.fb-tabs button[aria-selected="true"] { color: var(--fb-accent); border-bottom-color: var(--fb-steel); }
+.fb-tabs button:focus-visible { outline: 2px solid var(--fb-steel); outline-offset: 2px; }
+.pc-tab { display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+.pc-tab[hidden] { display: none; }
+.pc-fech td { padding-top: 12px; padding-bottom: 12px; font-size: var(--cds-font-size-body); }
+.pc-fech td.n { font-size: 26px; line-height: 1.1; font-weight: 800; }
+.pc-fech td.pc-zero { color: var(--color-fg-muted); opacity: .4; font-size: 20px; }
+.pc-fech td.pc-top { color: var(--fb-accent); background: color-mix(in srgb, var(--fb-steel) 18%, transparent); }
+.pc-fech td.pc-per { font-size: 16px; }
+.pc-fech td.pc-dest { color: var(--fb-accent); }
+.pc-lista td { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
+.pc-lista td.pc-lead-nome { font-weight: 600; }
+.pc-pill { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid currentColor; }
+.pc-pill.ok { color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 14%, transparent); }
+.pc-pill.warn { color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 14%, transparent); }
+.pc-esp { font-variant-numeric: tabular-nums; font-weight: 800; }
+.pc-esp.ok { color: var(--color-ok); }
+.pc-esp.warn { color: var(--color-warn); }
+.pc-esp.bad { color: var(--color-bad); }
+@media print { .fb-tabs { display: none; } }
+details.pc-def summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 80ch; }
+</style>
+<style>
+.fbpin-fundo{position:fixed;inset:0;background:rgba(16,34,58,.55);display:flex;align-items:center;justify-content:center;z-index:99999}
+.fbpin-caixa{background:#fff;color:#10223a;border-radius:14px;padding:22px 22px 18px;width:min(360px,92vw);box-shadow:0 18px 40px rgba(0,0,0,.25);font-family:Inter,system-ui,sans-serif}
+.fbpin-caixa h3{margin:0 0 6px;font-size:19px}
+.fbpin-sub{margin:0 0 14px;font-size:14px;color:#4a5b72}
+.fbpin-in{width:100%;box-sizing:border-box;font-size:26px;letter-spacing:.4em;text-align:center;padding:10px;border:2px solid #c9d6e3;border-radius:10px}
+.fbpin-in:focus{outline:none;border-color:#2f7fc0}
+.fbpin-bts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.fbpin-bts button{font:600 15px Inter,system-ui,sans-serif;padding:10px 16px;border-radius:9px;cursor:pointer;border:1px solid #c9d6e3;background:#fff;color:#10223a}
+.fbpin-bts .fbpin-ok{background:#10223a;color:#fff;border-color:#10223a}
+</style>
+<script>
+(function(){
+  function modalPin(dep, cb){
+    var fundo=document.createElement('div'); fundo.className='fbpin-fundo';
+    fundo.innerHTML='<div class="fbpin-caixa" role="dialog" aria-modal="true" aria-labelledby="fbpin-t"><h3 id="fbpin-t"></h3><p class="fbpin-sub">Digite o PIN de 6 dígitos que o atendente recebeu por e-mail.</p><input type="password" inputmode="numeric" autocomplete="off" maxlength="6" class="fbpin-in" aria-label="PIN"><div class="fbpin-bts"><button type="button" class="fbpin-cancelar">Cancelar</button><button type="button" class="fbpin-ok">Confirmar</button></div></div>';
+    fundo.querySelector('h3').textContent='PIN do ' + dep;
+    document.body.appendChild(fundo);
+    var inp=fundo.querySelector('input'); setTimeout(function(){ inp.focus(); }, 30);
+    var feito=false;
+    function fim(v){ if(feito) return; feito=true; fundo.remove(); cb(v); }
+    fundo.querySelector('.fbpin-cancelar').onclick=function(){ fim(null); };
+    fundo.querySelector('.fbpin-ok').onclick=function(){ fim(inp.value); };
+    inp.addEventListener('keydown', function(e){ if(e.key==='Enter') fim(inp.value); if(e.key==='Escape') fim(null); });
+    fundo.addEventListener('click', function(e){ if(e.target===fundo) fim(null); });
+  }
+  function embrulhar(r, h){
+    h = h || {};
+    return new Proxy(r, { get: function(t, k){
+      if (k==='withSuccessHandler' || k==='withFailureHandler' || k==='withUserObject') {
+        return function(f){ var n={}; for (var x in h) n[x]=h[x]; n[k]=f; return embrulhar(t[k](f), n); };
+      }
+      if (k==='alterarDisponibilidade') {
+        return function(dep, novo){
+          modalPin(dep, function(pin){
+            if (pin===null) { if (h.withFailureHandler) h.withFailureHandler(new Error('Alteração cancelada.')); return; }
+            t.alterarDisponibilidade(dep, novo, pin);
+          });
+        };
+      }
+      var v = t[k]; return typeof v==='function' ? v.bind(t) : v;
+    }});
+  }
+  function instalar(){
+    try {
+      var g = window.google && google.script; if (!g || !g.run || g.__fbPin) return;
+      var real = g.run, desc = Object.getOwnPropertyDescriptor(g, 'run');
+      var pegar = desc && desc.get ? desc.get.bind(g) : function(){ return real; };
+      Object.defineProperty(g, 'run', { configurable: true, get: function(){ return embrulhar(pegar()); } });
+      g.__fbPin = true;
+    } catch (e) {
+      try { google.script.run = embrulhar(google.script.run); google.script.__fbPin = true; } catch (_) {}
+    }
+  }
+  function feriado(){
+    var el = document.getElementById('fb-feriado'); if (!el || !window.google) return;
+    google.script.run.withSuccessHandler(function(f){
+      if (!f) return;
+      el.innerHTML = '<span style="font-size:22px;line-height:1">📅</span><span><strong>Hoje é feriado</strong>: ' + String(f.nome).replace(/[<>&]/g,'') + (f.abrangencia ? ' <span style="font-weight:500;opacity:.8">(' + String(f.abrangencia).replace(/[<>&]/g,'') + ')</span>' : '') + '<br><span style="font-weight:500">A fila é dividida igualmente entre os atendentes conectados no Digisac.</span></span>';
+      el.style.display = 'flex';
+    }).feriadoHoje();
+  }
+  instalar();
+  document.addEventListener('DOMContentLoaded', function(){ instalar(); feriado(); });
+})();
+</script>
+</head>
+<body>
+<div class="pc-wrap">
+<div class="pc">
+
+  <div class="pc-controls" id="filtros">
+    <div class="pc-seg" role="group" aria-label="Período">
+      <button type="button" data-periodo="dia" aria-pressed="true">Dia</button>
+      <button type="button" data-periodo="semana" aria-pressed="false">Semana</button>
+      <button type="button" data-periodo="mes" aria-pressed="false">Mês</button>
+    </div>
+    <label class="pc-win">Data de referência
+      <input type="date" class="pc-date" id="pc-ref" min="2026-01-01" max="2030-12-31" aria-label="Data de referência">
+    </label>
+    <span class="pc-win">Período: <b data-draw="janela">—</b></span>
+    <span class="pc-live" id="pc-live" role="status"><i></i><span>Carregando…</span></span>
+  </div>
+
+  <nav class="fb-tabs" role="tablist" aria-label="Seções do painel">
+    <button type="button" role="tab" id="aba-visao" data-tab="visao-geral" aria-selected="true">Visão geral</button>
+    <button type="button" role="tab" id="aba-fechamento" data-tab="fechamento-chamados" aria-selected="false">Atendidos e chamados</button>
+  </nav>
+
+  <section class="pc-tab" id="visao-geral" role="tabpanel" aria-labelledby="aba-visao">
+  <div id="fb-feriado" role="status" style="display:none;align-items:center;gap:12px;margin:0 0 16px;padding:14px 18px;border-radius:12px;background:#fff6dc;border:1px solid #c8b27a;color:#10223a;font:600 15px/1.45 Inter,system-ui,sans-serif"></div>
+<section class="pc-sec" id="top-concursos">
+    <h2>Top 3 concursos</h2>
+    <p class="desc">Concursos que mais trouxeram leads. O ranking do dia fica à vista; semana e mês ficam no botão ao lado.</p>
+    <div class="pc-seg fb-top-seg" role="group" aria-label="Período do ranking de concursos">
+      <button type="button" data-top="dia" aria-pressed="true">Dia</button>
+      <button type="button" data-top="semana" aria-pressed="false">Semana</button>
+      <button type="button" data-top="mes" aria-pressed="false">Mês</button>
+    </div>
+    <div class="fb-top" data-top-painel="dia"><div data-draw="top-dia"></div></div>
+    <div class="fb-top" data-top-painel="semana" hidden><div data-draw="top-semana"></div></div>
+    <div class="fb-top" data-top-painel="mes" hidden><div data-draw="top-mes"></div></div>
+  </section>
+
+  <section class="pc-sec" id="por-atendente">
+    <h2>Desempenho por departamento</h2>
+    <p class="desc">Um cartão por atendente. Só conta como atendido quando o comercial envia a primeira resposta ao lead.</p>
+    <div class="fb-agents" data-draw="cards-depto"></div>
+  </section>
+
+  <section class="pc-sec" id="departamentos">
+    <h2>Detalhamento por departamento</h2>
+    <p class="desc">Atendimento só conta quando o comercial envia uma resposta ao lead. Receber, visualizar ou ter o chamado transferido não conta.</p>
+    <div class="pc-tablewrap">
+      <table class="pc-table">
+        <thead><tr>
+          <th>Departamento</th><th>Atendente</th><th class="n">Recebidos</th><th class="n">Atendidos</th>
+          <th class="n">Atendidos de dias anteriores</th><th class="n">Sem resposta</th><th class="n">Média atendidos/dia</th><th class="n">Tempo médio até 1ª resposta</th>
+        </tr></thead>
+        <tbody data-draw="tab-depto"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="pc-sec" id="indicadores-gerais">
+    <h2>Indicadores gerais</h2>
+    <div class="pc-kpis">
+      <div class="pc-card"><span class="lbl">Leads recebidos</span><span class="val" data-draw="k-recebidos">—</span><span class="note">entraram em um dos 4 departamentos</span></div>
+      <div class="pc-card"><span class="lbl">Leads atendidos</span><span class="val" data-draw="k-atendidos">—</span><span class="note">o comercial enviou a primeira resposta</span></div>
+      <div class="pc-card"><span class="lbl">Ainda sem resposta</span><span class="val" data-draw="k-aguardando">—</span><span class="note">recebidos no período e não respondidos</span></div>
+      <div class="pc-card"><span class="lbl">Tempo médio até a 1ª resposta</span><span class="val" data-draw="k-acolhimento">—</span><span class="note">da transferência ao departamento até a primeira mensagem do comercial</span></div>
+      <div class="pc-card"><span class="lbl">Média de atendidos por dia</span><span class="val" data-draw="k-media">—</span><span class="note">soma dos 4 departamentos</span></div>
+    </div>
+  </section>
+  </section>
+
+  <section class="pc-tab" id="fechamento-chamados" role="tabpanel" aria-labelledby="aba-fechamento" hidden>
+  <section class="pc-sec" id="fechamento">
+    <h2>Atendidos por departamento</h2>
+    <p class="desc">Leads atendidos (primeira resposta enviada) em cada dia, semana ou mês, por departamento.</p>
+    <div class="pc-controls" style="margin-bottom: var(--cds-gap-md)">
+      <div class="pc-seg" role="group" aria-label="Agrupar atendidos por">
+        <button type="button" data-agrup="dia" aria-pressed="true">Por dia</button>
+        <button type="button" data-agrup="semana" aria-pressed="false">Por semana</button>
+        <button type="button" data-agrup="mes" aria-pressed="false">Por mês</button>
+      </div>
+    </div>
+    <div class="pc-tablewrap">
+      <table class="pc-table pc-fech">
+        <thead><tr>
+          <th>Período</th><th class="n">Comercial 1 (Luan)</th><th class="n">Comercial 2 (Francislei)</th><th class="n">Comercial 3 (Lucas)</th><th class="n">Comercial 4 (Roniery)</th><th class="n">Total</th><th>Quem mais atendeu</th>
+        </tr></thead>
+        <tbody data-draw="tab-fech"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="pc-sec" id="chamados">
+    <h2>Chamados do período</h2>
+    <div class="pc-tablewrap">
+      <table class="pc-table pc-lista">
+        <thead><tr>
+          <th>Lead</th><th>Departamento</th><th>Entrada no depto.</th><th>Situação</th><th>1ª resposta</th><th>Origem</th><th>Concurso</th><th>Demanda</th>
+        </tr></thead>
+        <tbody data-draw="tab-lista"></tbody>
+      </table>
+    </div>
+  </section>
+  </section>
+
+  <header class="pc-head fb-band">
+    <div class="fb-brand">
+      <svg class="fb-mark" viewBox="350 190 525 600" role="img" aria-label="Marca Flávio Britto Advocacia Especializada">
+        <defs>
+          <linearGradient id="fbB" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3E7896"/><stop offset=".5" stop-color="#7FB5E0"/><stop offset="1" stop-color="#4F87A6"/></linearGradient>
+          <linearGradient id="fbT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C5E70"/><stop offset="1" stop-color="#1F343C"/></linearGradient>
+          <linearGradient id="fbS" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8F887A"/><stop offset=".55" stop-color="#F4F1DE"/><stop offset="1" stop-color="#A39C8B"/></linearGradient>
+          <linearGradient id="fbC" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F3F0DE"/><stop offset="1" stop-color="#E2D6C8"/></linearGradient>
+        </defs>
+        <polygon points="651,200 360,490 437,568 651,353" fill="url(#fbB)"/>
+        <polygon points="437,568 512,493 541,521 466,597" fill="url(#fbT)"/>
+        <polygon points="651,415 466,597 546,676 651,570" fill="url(#fbB)"/>
+        <polygon points="546,676 620,601 651,630 651,779" fill="url(#fbT)"/>
+        <polygon points="651,200 727,276 651,353" fill="url(#fbS)"/>
+        <polygon points="727,276 759,307 682,384 651,353" fill="url(#fbC)"/>
+        <polygon points="759,307 833,382 651,566 651,415 682,384" fill="url(#fbS)"/>
+        <polygon points="757,460 789,492 713,568 682,538" fill="url(#fbC)"/>
+        <polygon points="789,492 865,569 651,779 651,630 713,568" fill="url(#fbS)"/>
+      </svg>
+      <div class="fb-names"><span class="fb-name">FLÁVIO BRITTO</span><span class="fb-sub">Advocacia Especializada</span></div>
+    </div>
+    <h1>Painel Comercial — Leads Digisac</h1>
+    <p class="pc-lead" data-draw="lead">—</p>
+    <p class="pc-sub">Dados ao vivo da planilha alimentada pela distribuição automática, atualizados a cada 30 segundos. Último registro: <span data-draw="atualizado">—</span></p>
+  </header>
+
+  <details class="pc-def">
+    <summary>Como cada número é calculado</summary>
+    <p><b>Recebido</b>: o lead foi transferido da Fila Comercial para um dos quatro departamentos no período. Cada departamento tem um único atendente, então o lead passa a ser dele no momento da transferência.</p>
+    <p><b>Atendido</b>: o comercial enviou a primeira mensagem ao lead no período. O tempo até a 1ª resposta vai da transferência até essa mensagem.</p>
+    <p><b>Atendidos de dias anteriores</b>: leads respondidos no período que tinham sido recebidos antes dele. Por isso um comercial pode ter mais atendidos que recebidos no dia.</p>
+    <p><b>Disponibilidade</b>: o botão de cada cartão tira ou devolve o atendente à distribuição. Indisponível (💤), ele não recebe leads novos e os leads dele que ainda esperam a primeira resposta vão para os outros.</p>
+    <p><b>Redistribuição</b>: lead sem resposta por 1 h 50 min vai para outro comercial disponível. Só conta o tempo entre 08:00 e 18:00; das 18:00 às 08:00 a contagem fica congelada. Ao ser redistribuído, o lead passa a contar como recebido pelo novo comercial.</p>
+    <p><b>Concurso e demanda</b>: lidos de todas as mensagens escritas pelo lead e relidos por 24 horas, para corrigir a classificação quando ele explica melhor o caso.</p>
+    <p><b>Média de atendidos por dia</b>: atendidos no período divididos pelos dias já decorridos dele (no filtro Dia, é o próprio número do dia).</p>
+    <p>Dias, semanas (segunda a domingo) e meses seguem o horário de Brasília.</p>
+  </details>
+</div>
+</div>
+
+<script>
+// Motor mínimo do painel: guarda os dados, recalcula os totais e redesenha cada bloco.
+window.dash = (() => {
+  const brutos = {}, loaders = {}, calcs = {}, draws = {}, ouvintes = [];
+  let cache = {};
+  const params = {};
+  const data = (id) => {
+    if (!calcs[id]) return brutos[id] || { status: 'loading', data: [] };
+    if (cache[id]) return cache[id];
+    const c = calcs[id];
+    const ins = c.inputs.map(data);
+    const ruim = ins.find((x) => x.status !== 'ok');
+    let r;
+    if (ruim) r = { status: ruim.status, data: null };
+    else {
+      try { r = { status: 'ok', data: c.fn(...ins.map((x) => x.data)) }; }
+      catch (e) { console.error(id, e); r = { status: 'error', data: null, message: String(e) }; }
+    }
+    cache[id] = r;
+    return r;
+  };
+  const rodarDraw = (n) => document.querySelectorAll('[data-draw="' + n + '"]').forEach((el) => { try { draws[n](el); } catch (e) { console.error(n, e); } });
+  const render = () => { cache = {}; ouvintes.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); Object.keys(draws).forEach(rodarDraw); };
+  return {
+    data, render,
+    loader: (id, o) => { loaders[id] = o.fn; },
+    calc: (id, o) => { calcs[id] = o; },
+    draw: (n, fn) => { if (fn) draws[n] = fn; if (draws[n]) rodarDraw(n); },
+    onData: (fn) => { ouvintes.push(fn); fn(); },
+    params: () => ({ ...params }),
+    setParams: (o) => { Object.assign(params, o); render(); },
+    resetParams: () => { Object.keys(params).forEach((k) => delete params[k]); render(); },
+    setLink: () => {},
+    refresh: () => window.carregarPainel && window.carregarPainel(),
+    definir: (id, answer) => {
+      try { const out = loaders[id] ? loaders[id]({ answer }) : answer; brutos[id] = { status: 'ok', data: out && out.rows ? out.rows : out }; }
+      catch (e) { brutos[id] = { status: 'error', data: [], message: String((e && e.message) || e) }; }
+    },
+    erro: (id, msg) => { if (!brutos[id] || brutos[id].status !== 'ok') brutos[id] = { status: 'error', data: [], message: msg }; },
+  };
+})();
+
+dash.definir('departamentos', [
+  { departamento: 'Comercial 1', atendente: 'Luan', ordem: 1 },
+  { departamento: 'Comercial 2', atendente: 'Francislei', ordem: 2 },
+  { departamento: 'Comercial 3', atendente: 'Lucas', ordem: 3 },
+  { departamento: 'Comercial 4', atendente: 'Roniery', ordem: 4 },
+]);
+
+window.crm = (() => {
+  const OFF = 3 * 3600e3;
+  const dk = (iso) => (iso ? new Date(Date.parse(iso) - OFF).toISOString().slice(0, 10) : null);
+  const hoje = () => new Date(Date.now() - OFF).toISOString().slice(0, 10);
+  const addDias = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const inicioSemana = (d) => { const x = new Date(d + 'T00:00:00Z'); return addDias(d, -((x.getUTCDay() + 6) % 7)); };
+  const fimMes = (ini) => { const x = new Date(ini + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + 1); x.setUTCDate(0); return x.toISOString().slice(0, 10); };
+  const janela = (periodo, ref) => {
+    const r = ref || hoje();
+    if (periodo === 'semana') { const s = inicioSemana(r); return { periodo, ini: s, fim: addDias(s, 6) }; }
+    if (periodo === 'mes') { const s = r.slice(0, 8) + '01'; return { periodo, ini: s, fim: fimMes(s) }; }
+    return { periodo: 'dia', ini: r, fim: r };
+  };
+  const dentro = (d, j) => !!d && d >= j.ini && d <= j.fim;
+  const diasDecorridos = (j) => {
+    const fim = j.fim < hoje() ? j.fim : hoje();
+    if (fim < j.ini) return 0;
+    return Math.round((Date.parse(fim) - Date.parse(j.ini)) / 864e5) + 1;
+  };
+  const minutos = (a, b) => (a && b ? (Date.parse(b) - Date.parse(a)) / 60000 : null);
+  const media = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+  const fmtMin = (m) => {
+    if (m == null || !isFinite(m)) return '—';
+    const t = Math.round(m);
+    if (t < 60) return t + ' min';
+    const h = Math.floor(t / 60), r = t % 60;
+    return h + 'h ' + String(r).padStart(2, '0') + 'min';
+  };
+  const dm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const nomeMes = (ym) => MESES[Number(ym.slice(5, 7)) - 1] + ' de ' + ym.slice(0, 4);
+  const rotulo = (j) => {
+    if (j.periodo === 'semana') return 'semana de ' + dm(j.ini) + ' a ' + dm(j.fim) + '/' + j.fim.slice(0, 4);
+    if (j.periodo === 'mes') return nomeMes(j.ini.slice(0, 7));
+    return (j.ini === hoje() ? 'hoje, ' : '') + dm(j.ini) + '/' + j.ini.slice(0, 4);
+  };
+  const hora = (iso) => { const x = new Date(Date.parse(iso) - OFF).toISOString(); return x.slice(8, 10) + '/' + x.slice(5, 7) + ' ' + x.slice(11, 16); };
+  const valido = (m) => m != null && isFinite(m) && m >= 0;
+  return { dk, hoje, addDias, inicioSemana, janela, dentro, diasDecorridos, minutos, media, fmtMin, dm, nomeMes, rotulo, hora, valido };
+})();
+
+dash.loader('chamados', {
+  fn: ({ answer }) => {
+    const values = (answer && answer.values) || [];
+    if (!values.length) return { columns: [], rows: [] };
+    const cols = values[0].map((c) => String(c).trim());
+    const rows = values.slice(1)
+      .map((v) => Object.fromEntries(cols.map((c, i) => [c, v[i] == null || v[i] === '' ? null : String(v[i])])))
+      .filter((r) => r.ticket_id && r.entrada_depto_em)
+      .map((r) => ({ id: r.ticket_id, ...r }));
+    return { columns: ['id', ...cols], rows };
+  },
+});
+
+dash.loader('disponibilidade', {
+  fn: ({ answer }) => {
+    const values = (answer && answer.values) || [];
+    const rows = values.slice(1).map((v, i) => ({
+      departamento: v[0] == null || v[0] === '' ? null : String(v[0]),
+      atendente: v[1] == null ? null : String(v[1]),
+      disponivel: String(v[2] || 'SIM').trim().toUpperCase().replace('Ã', 'A') !== 'NAO' ? 'SIM' : 'NÃO',
+      alterado_em: v[3] == null || v[3] === '' ? null : String(v[3]),
+      linha: i + 2,
+    })).filter((r) => r.departamento);
+    return { columns: ['departamento', 'atendente', 'disponivel', 'alterado_em', 'linha'], rows };
+  },
+});
+
+dash.calc('ultima', {
+  inputs: ['chamados'],
+  fn: (chamados) => {
+    const t = chamados.map((c) => c.atualizado_em).filter(Boolean).sort().pop();
+    return t ? crm.hora(t) : '—';
+  },
+});
+
+dash.calc('porDepto', {
+  inputs: ['chamados', 'departamentos'],
+  fn: (chamados, departamentos) => {
+    const p = dash.params();
+    const j = crm.janela(p.periodo, p.ref);
+    const dias = crm.diasDecorridos(j);
+    return [...departamentos].sort((a, b) => a.ordem - b.ordem).map((d) => {
+      const doDepto = chamados.filter((c) => c.departamento === d.departamento);
+      const recebidos = doDepto.filter((c) => crm.dentro(crm.dk(c.entrada_depto_em), j));
+      const atendidos = doDepto.filter((c) => crm.dentro(crm.dk(c.primeira_resposta_em), j));
+      const tR = crm.media(atendidos.map((c) => crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
+      return {
+        departamento: d.departamento,
+        atendente: d.atendente,
+        recebidos: recebidos.length,
+        atendidos: atendidos.length,
+        atendidos_anteriores: atendidos.filter((c) => crm.dk(c.entrada_depto_em) < j.ini).length,
+        aguardando: recebidos.filter((c) => !c.primeira_resposta_em && !c.encerrado_em).length,
+        taxa_resposta: recebidos.length ? Math.round((recebidos.filter((c) => c.primeira_resposta_em).length / recebidos.length) * 100) : 0,
+        media_atendidos_dia: dias ? Math.round((atendidos.length / dias) * 10) / 10 : 0,
+        tempo_resposta: crm.fmtMin(tR),
+      };
+    });
+  },
+});
+
+dash.calc('resumo', {
+  inputs: ['chamados', 'porDepto'],
+  fn: (chamados, porDepto) => {
+    const p = dash.params();
+    const j = crm.janela(p.periodo, p.ref);
+    const dias = crm.diasDecorridos(j);
+    const resp = chamados.filter((c) => crm.dentro(crm.dk(c.primeira_resposta_em), j));
+    const tR = crm.media(resp.map((c) => crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
+    const soma = (k) => (porDepto || []).reduce((s, r) => s + r[k], 0);
+    const atendidos = soma('atendidos');
+    const ordenado = [...(porDepto || [])].sort((a, b) => b.atendidos - a.atendidos);
+    const empate = ordenado.length > 1 && ordenado[0].atendidos === ordenado[1].atendidos;
+    return [{
+      periodo: crm.rotulo(j),
+      recebidos: soma('recebidos'),
+      atendidos,
+      aguardando: soma('aguardando'),
+      media_atendidos_dia: dias ? Math.round((atendidos / dias) * 10) / 10 : 0,
+      tempo_resposta: crm.fmtMin(tR),
+      lider: atendidos && !empate ? ordenado[0].departamento + ' (' + ordenado[0].atendente + ')' : '',
+      lider_atendidos: atendidos && !empate ? ordenado[0].atendidos : 0,
+    }];
+  },
+});
+
+dash.calc('fechamento', {
+  inputs: ['chamados', 'departamentos'],
+  fn: (chamados, departamentos) => {
+    const p = dash.params();
+    const agrup = p.agrup || 'dia';
+    const ref = p.ref || crm.hoje();
+    const deptos = [...departamentos].sort((a, b) => a.ordem - b.ordem);
+    const chaves = [];
+    if (agrup === 'semana') {
+      const s = crm.inicioSemana(ref);
+      for (let i = 0; i < 8; i++) chaves.push(crm.addDias(s, -7 * i));
+    } else if (agrup === 'mes') {
+      const x = new Date(ref.slice(0, 7) + '-01T00:00:00Z');
+      for (let i = 0; i < 6; i++) { const y = new Date(x); y.setUTCMonth(x.getUTCMonth() - i); chaves.push(y.toISOString().slice(0, 7)); }
+    } else {
+      for (let i = 0; i < 14; i++) chaves.push(crm.addDias(ref, -i));
+    }
+    const chaveDe = (d) => (agrup === 'semana' ? crm.inicioSemana(d) : agrup === 'mes' ? d.slice(0, 7) : d);
+    const rotulo = (k) => (agrup === 'semana' ? crm.dm(k) + ' a ' + crm.dm(crm.addDias(k, 6)) : agrup === 'mes' ? crm.nomeMes(k) : crm.dm(k) + '/' + k.slice(0, 4));
+    return chaves.map((k) => {
+      const row = { chave: k, periodo: rotulo(k) };
+      let total = 0;
+      deptos.forEach((d) => {
+        const n = chamados.filter((c) => c.departamento === d.departamento && c.primeira_resposta_em && chaveDe(crm.dk(c.primeira_resposta_em)) === k).length;
+        row[d.departamento] = n;
+        total += n;
+      });
+      row.total = total;
+      const max = Math.max(...deptos.map((d) => row[d.departamento]));
+      const top = deptos.filter((d) => row[d.departamento] === max);
+      row.destaque = total === 0 ? '—' : top.length > 1 ? 'Empate' : top[0].departamento + ' (' + top[0].atendente + ')';
+      return row;
+    });
+  },
+});
+
+dash.calc('topConcursos', {
+  inputs: ['chamados'],
+  fn: (chamados) => {
+    const p = dash.params();
+    const out = [];
+    ['dia', 'semana', 'mes'].forEach((per) => {
+      const j = crm.janela(per, p.ref);
+      const doPer = chamados.filter((c) => crm.dentro(crm.dk(c.entrada_depto_em), j));
+      const cont = {};
+      doPer.forEach((c) => {
+        const k = c.concurso || 'Não identificado';
+        if (k !== 'Não identificado') cont[k] = (cont[k] || 0) + 1;
+      });
+      const ranking = Object.entries(cont).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
+      ranking.forEach(([concurso, leads], i) => out.push({
+        janela: per, posicao: i + 1, concurso, leads, total_periodo: doPer.length,
+        percentual: doPer.length ? Math.round((leads / doPer.length) * 100) : 0, rotulo: crm.rotulo(j),
+      }));
+      if (!ranking.length) out.push({ janela: per, posicao: 0, concurso: '', leads: 0, total_periodo: doPer.length, percentual: 0, rotulo: crm.rotulo(j) });
+    });
+    return out;
+  },
+});
+
+dash.calc('lista', {
+  inputs: ['chamados'],
+  fn: (chamados) => {
+    const p = dash.params();
+    const j = crm.janela(p.periodo, p.ref);
+    return chamados
+      .filter((c) => crm.dentro(crm.dk(c.entrada_depto_em), j) || crm.dentro(crm.dk(c.primeira_resposta_em), j))
+      .sort((a, b) => Date.parse(b.entrada_depto_em) - Date.parse(a.entrada_depto_em))
+      .map((c) => ({
+        id: c.id,
+        contato: c.contato,
+        departamento: c.departamento + ' (' + c.atendente + ')',
+        entrada: crm.hora(c.entrada_depto_em),
+        situacao: c.primeira_resposta_em ? 'Atendido' : c.encerrado_em ? 'Encerrado sem resposta' : 'Aguardando resposta',
+        acolhimento: c.primeira_resposta_em ? crm.fmtMin(crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)) : c.encerrado_em ? 'encerrado ' + crm.hora(c.encerrado_em) : 'esperando há ' + crm.fmtMin(crm.minutos(c.entrada_depto_em, new Date().toISOString())),
+        espera_min: !c.primeira_resposta_em && c.encerrado_em ? null : Math.round(crm.minutos(c.entrada_depto_em, c.primeira_resposta_em || new Date().toISOString())),
+        origem: c.origem,
+        concurso: c.concurso,
+        demanda: c.demanda,
+      }));
+  },
+});
+</script>
+
+<script>
+(() => {
+  const marcar = () => {
+    const p = dash.params();
+    document.querySelectorAll('[data-periodo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.periodo === (p.periodo || 'dia'))));
+    document.querySelectorAll('[data-agrup]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.agrup === (p.agrup || 'dia'))));
+    const el = document.getElementById('pc-ref');
+    if (document.activeElement !== el) el.value = p.ref || crm.hoje();
+  };
+  document.querySelectorAll('[data-periodo]').forEach((b) => b.addEventListener('click', () => dash.setParams({ periodo: b.dataset.periodo })));
+  document.querySelectorAll('[data-agrup]').forEach((b) => b.addEventListener('click', () => dash.setParams({ agrup: b.dataset.agrup })));
+  const ref = document.getElementById('pc-ref');
+  ref.addEventListener('change', () => { if (ref.value && ref.validity.valid) dash.setParams({ ref: ref.value === crm.hoje() ? '' : ref.value }); });
+  ref.addEventListener('blur', marcar);
+  dash.onData(marcar);
+
+  const abrirAba = (id) => {
+    document.querySelectorAll('.pc-tab').forEach((s) => { s.hidden = s.id !== id; });
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.tab === id));
+      b.tabIndex = b.dataset.tab === id ? 0 : -1;
+    });
+  };
+  document.querySelectorAll('[data-top]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-top]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('[data-top-painel]').forEach((p) => { p.hidden = p.dataset.topPainel !== b.dataset.top; });
+    requestAnimationFrame(() => dash.draw('top-' + b.dataset.top));
+  }));
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    b.addEventListener('click', () => abrirAba(b.dataset.tab));
+    b.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      const bs = [...document.querySelectorAll('[data-tab]')];
+      const i = bs.indexOf(b);
+      const prox = bs[(i + (ev.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length];
+      abrirAba(prox.dataset.tab);
+      prox.focus();
+    });
+  });
+  abrirAba('visao-geral');
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.pc-tab').forEach((s) => { s.hidden = false; }));
+  window.addEventListener('afterprint', () => abrirAba('visao-geral'));
+})();
+</script>
+
+<script>
+(() => {
+  const resumo = () => dash.data('resumo');
+  const el_ = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = String(txt); return e; };
+  const falha = (msg) => el_('p', 'pc-empty', msg);
+
+  const kpi = (name, field) => dash.draw(name, (el) => {
+    const r = resumo();
+    if (r.status === 'loading') return;
+    el.textContent = r.status === 'ok' && r.data && r.data[0] ? String(r.data[0][field]).replace('.', ',') : '—';
+  });
+  kpi('k-recebidos', 'recebidos');
+  kpi('k-atendidos', 'atendidos');
+  kpi('k-aguardando', 'aguardando');
+  kpi('k-acolhimento', 'tempo_resposta');
+  kpi('k-media', 'media_atendidos_dia');
+
+  dash.draw('janela', (el) => {
+    const p = dash.params();
+    el.textContent = crm.rotulo(crm.janela(p.periodo, p.ref));
+  });
+
+  dash.draw('atualizado', (el) => {
+    const a = dash.data('ultima');
+    el.textContent = a.status === 'ok' && a.data ? String(a.data) : '—';
+  });
+
+  dash.draw('lead', (el) => {
+    const r = resumo();
+    el.replaceChildren();
+    if (r.status !== 'ok' || !r.data || !r.data[0]) { el.textContent = '—'; return; }
+    const s = r.data[0];
+    const num = (txt) => el_('b', '', txt);
+    const t = (x) => document.createTextNode(x);
+    if (!s.recebidos && !s.atendidos) { el.append(t('Nenhum lead entrou nos departamentos em ' + s.periodo + '.')); return; }
+    el.append(t('Em ' + s.periodo + ', '), num(s.recebidos), t(' leads entraram nos departamentos e '), num(s.atendidos), t(' foram atendidos'));
+    if (s.lider) el.append(t('; quem mais atendeu foi o '), num(s.lider), t(' ('), num(s.lider_atendidos), t(')'));
+    el.append(t('. '));
+    if (s.aguardando) el.append(num(s.aguardando), t(' ainda esperam a primeira resposta.'));
+  });
+
+  dash.draw('tab-depto', (tb) => {
+    const d = dash.data('porDepto');
+    tb.replaceChildren();
+    if (d.status === 'error') { const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'pc-empty'; td.textContent = 'Não foi possível carregar os dados dos departamentos.'; return; }
+    if (d.status !== 'ok' || !d.data) return;
+    const cols = [['departamento'], ['atendente'], ['recebidos', 'n'], ['atendidos', 'n'], ['atendidos_anteriores', 'n'], ['aguardando', 'n'], ['media_atendidos_dia', 'n'], ['tempo_resposta', 'n']];
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      cols.forEach(([k, cls]) => {
+        const td = tr.insertCell();
+        if (cls) td.className = cls;
+        let v = r[k];
+        if (k === 'media_atendidos_dia') v = String(v).replace('.', ',');
+        td.textContent = v == null ? '—' : String(v);
+        if (k === 'aguardando' && r.aguardando > 0) td.classList.add('pc-warn');
+      });
+    });
+    const tot = tb.insertRow();
+    tot.className = 'tot';
+    const soma = (k) => d.data.reduce((s, r) => s + r[k], 0);
+    ['Total', '', soma('recebidos'), soma('atendidos'), soma('atendidos_anteriores'), soma('aguardando'), '', ''].forEach((v, i) => {
+      const td = tot.insertCell();
+      if (i > 1) td.className = 'n';
+      td.textContent = String(v);
+    });
+  });
+
+  const salvarDisp = (departamento, novo) => new Promise((ok, erro) => {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(erro).alterarDisponibilidade(departamento, novo);
+  });
+
+  dash.draw('cards-depto', (el) => {
+    const d = dash.data('porDepto');
+    el.replaceChildren();
+    if (d.status === 'error') { el.append(falha('Não foi possível carregar o desempenho dos departamentos.')); return; }
+    if (d.status !== 'ok' || !d.data) return;
+    const maxAt = Math.max(0, ...d.data.map((r) => r.atendidos));
+    const dispD = dash.data('disponibilidade');
+    const disp = {};
+    (dispD.status === 'ok' ? dispD.data : []).forEach((x) => { disp[x.departamento] = x; });
+    d.data.forEach((r) => {
+      const lider = maxAt > 0 && r.atendidos === maxAt;
+      const card = el_('article', 'fb-agent' + (lider ? ' lider' : ''));
+      const topo = el_('div', 'fb-agent-top');
+      const av = el_('div', 'fb-avatar');
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 64 64');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'Sem foto: ' + r.atendente);
+      const cab = document.createElementNS(NS, 'circle');
+      cab.setAttribute('cx', '32'); cab.setAttribute('cy', '25'); cab.setAttribute('r', '12');
+      const corpo = document.createElementNS(NS, 'path');
+      corpo.setAttribute('d', 'M8 64c0-14 10.7-23 24-23s24 9 24 23z');
+      svg.append(cab, corpo);
+      av.append(svg);
+      const nomes = el_('div', 'fb-agent-names');
+      nomes.append(el_('strong', 'fb-agent-name', r.atendente), el_('span', 'fb-agent-dep', r.departamento));
+      topo.append(av, nomes);
+      if (lider) topo.append(el_('span', 'fb-badge', 'Mais atendimentos'));
+
+      // Disponibilidade: grava SIM/NÃO na aba "disponibilidade" da planilha.
+      const st = disp[r.departamento];
+      const dormindo = !!st && st.disponivel === 'NÃO';
+      if (dormindo) card.classList.add('dormindo');
+      const zzz = el_('div', 'fb-zzz');
+      zzz.setAttribute('aria-hidden', 'true');
+      ['z', 'z', 'Z'].forEach((z) => zzz.append(el_('span', '', z)));
+      const btn = el_('button', 'fb-disp', dormindo ? '💤 Indisponível' : '✅ Disponível');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(!dormindo));
+      btn.title = dormindo ? 'Clique para voltar a receber leads' : 'Clique para tirar ' + r.atendente + ' da distribuição: os leads dele que ainda esperam resposta vão para os outros';
+      const msg = el_('div', 'fb-disp-msg', '');
+      msg.setAttribute('role', 'status');
+      if (!st) btn.disabled = true;
+      btn.addEventListener('click', async () => {
+        if (!st) return;
+        btn.disabled = true;
+        msg.textContent = 'Salvando…';
+        try {
+          await salvarDisp(r.departamento, dormindo ? 'SIM' : 'NÃO');
+          msg.textContent = '';
+          dash.refresh('disponibilidade');
+        } catch (e) {
+          msg.textContent = 'Não foi possível salvar agora. Tente de novo.';
+          btn.disabled = false;
+        }
+      });
+      topo.append(btn);
+      card.append(zzz);
+      const hero = el_('div', 'fb-hero');
+      hero.append(el_('span', 'fb-hero-n', r.atendidos), el_('span', 'fb-hero-l', r.atendidos === 1 ? 'atendido' : 'atendidos'));
+      const stats = el_('div', 'fb-stats');
+      [['recebidos', 'Recebidos'], ['aguardando', 'Sem resposta'], ['tempo_resposta', '1ª resposta média'], ['atendidos_anteriores', 'Atendidos de dias anteriores']].forEach(([f, rot]) => {
+        const s = el_('div', 'fb-stat' + (f === 'aguardando' && r.aguardando > 0 ? ' alerta' : ''));
+        s.append(el_('span', 'fb-stat-n', r[f]), el_('span', 'fb-stat-l', rot));
+        stats.append(s);
+      });
+      const taxa = el_('div', 'fb-taxa');
+      const taxaL = el_('div', 'fb-taxa-l');
+      const taxaV = el_('span', '');
+      taxaV.append(el_('b', '', r.taxa_resposta), document.createTextNode('%'));
+      taxaL.append(el_('span', '', 'Recebidos já respondidos'), taxaV);
+      const barra = el_('div', 'fb-bar');
+      const preench = document.createElement('i');
+      barra.append(preench);
+      taxa.append(taxaL, barra);
+      requestAnimationFrame(() => { preench.style.width = Math.max(0, Math.min(100, r.taxa_resposta)) + '%'; });
+      card.append(topo, msg, hero, taxa, stats);
+      el.append(card);
+    });
+  });
+
+  const desenharTop = (per) => (el) => {
+    const d = dash.data('topConcursos');
+    el.replaceChildren();
+    if (d.status === 'error') { el.append(falha('Não foi possível carregar o ranking de concursos.')); return; }
+    if (d.status !== 'ok' || !d.data) return;
+    const rows = d.data.filter((r) => r.janela === per);
+    if (rows[0]) { const t = String(rows[0].rotulo); el.append(el_('p', 'fb-top-per', t.charAt(0).toUpperCase() + t.slice(1))); }
+    const lista = rows.filter((r) => r.posicao > 0);
+    if (!lista.length) { el.append(falha('Nenhum lead com concurso identificado neste período.')); return; }
+    const grid = el_('div', 'fb-top-grid');
+    lista.forEach((r) => {
+      const card = el_('div', 'fb-top-card pos' + r.posicao);
+      const l = el_('span', 'fb-top-l');
+      l.append(document.createTextNode(r.leads === 1 ? 'lead · ' : 'leads · '), el_('b', '', r.percentual), document.createTextNode('% dos leads do período'));
+      const barra = el_('div', 'fb-bar');
+      const preench = document.createElement('i');
+      barra.append(preench);
+      requestAnimationFrame(() => { preench.style.width = Math.max(0, Math.min(100, r.percentual)) + '%'; });
+      card.append(el_('span', 'fb-top-pos', r.posicao + 'º'), el_('span', 'fb-top-nome', r.concurso), el_('span', 'fb-top-n', r.leads), l, barra);
+      grid.append(card);
+    });
+    el.append(grid);
+  };
+  dash.draw('top-dia', desenharTop('dia'));
+  dash.draw('top-semana', desenharTop('semana'));
+  dash.draw('top-mes', desenharTop('mes'));
+
+  dash.draw('tab-fech', (tb) => {
+    const d = dash.data('fechamento');
+    tb.replaceChildren();
+    if (d.status === 'error') { const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'pc-empty'; td.textContent = 'Não foi possível carregar os atendidos.'; return; }
+    if (d.status !== 'ok' || !d.data) return;
+    const deps = ['Comercial 1', 'Comercial 2', 'Comercial 3', 'Comercial 4'];
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      const max = Math.max(...deps.map((k) => r[k]));
+      const per = tr.insertCell();
+      per.className = 'pc-per';
+      per.textContent = String(r.periodo);
+      deps.forEach((k) => {
+        const td = tr.insertCell();
+        td.className = 'n' + (r[k] === 0 ? ' pc-zero' : r[k] === max ? ' pc-top' : '');
+        td.textContent = String(r[k]);
+      });
+      const tot = tr.insertCell();
+      tot.className = 'n pc-total' + (r.total === 0 ? ' pc-zero' : '');
+      tot.textContent = String(r.total);
+      const dest = tr.insertCell();
+      dest.className = 'pc-dest';
+      dest.textContent = String(r.destaque);
+    });
+  });
+
+  dash.draw('tab-lista', (tb) => {
+    const d = dash.data('lista');
+    tb.replaceChildren();
+    if (d.status === 'error') { const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'pc-empty'; td.textContent = 'Não foi possível carregar os chamados.'; return; }
+    if (d.status !== 'ok' || !d.data) return;
+    if (!d.data.length) { const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'pc-empty'; td.textContent = 'Nenhum chamado neste período.'; return; }
+    d.data.forEach((r) => {
+      const tr = tb.insertRow();
+      ['contato', 'departamento', 'entrada', 'situacao', 'acolhimento', 'origem', 'concurso', 'demanda'].forEach((k) => {
+        const td = tr.insertCell();
+        const v = r[k] == null ? '—' : String(r[k]);
+        if (k === 'situacao') {
+          td.append(el_('span', 'pc-pill ' + (r.situacao === 'Atendido' ? 'ok' : r.situacao === 'Aguardando resposta' ? 'warn' : ''), v));
+        } else if (k === 'acolhimento') {
+          const m = r.espera_min;
+          td.append(el_('span', 'pc-esp ' + (m == null ? '' : m <= 20 ? 'ok' : m <= 60 ? 'warn' : 'bad'), v));
+        } else {
+          td.textContent = v;
+          if (k === 'contato') td.className = 'pc-lead-nome';
+        }
+      });
+    });
+  });
+})();
+</script>
+
+<script>
+// Busca os dados na planilha a cada 30 segundos (pausa quando a aba está escondida).
+(() => {
+  const live = document.getElementById('pc-live');
+  const texto = live.querySelector('span');
+  let ocupado = false;
+  const hhmm = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  window.carregarPainel = () => {
+    if (ocupado) return;
+    ocupado = true;
+    google.script.run
+      .withSuccessHandler((d) => {
+        ocupado = false;
+        dash.definir('chamados', { values: d.chamados });
+        dash.definir('disponibilidade', { values: d.disponibilidade });
+        live.classList.remove('erro');
+        texto.textContent = 'Ao vivo · atualizado às ' + hhmm();
+        dash.render();
+      })
+      .withFailureHandler(() => {
+        ocupado = false;
+        dash.erro('chamados', 'falha');
+        dash.erro('disponibilidade', 'falha');
+        live.classList.add('erro');
+        texto.textContent = 'Sem conexão com a planilha · tentando de novo';
+        dash.render();
+      })
+      .painelDados();
+  };
+  window.carregarPainel();
+  setInterval(() => { if (document.visibilityState === 'visible') window.carregarPainel(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.carregarPainel(); });
+})();
+</script>
+</body>
+</html>
