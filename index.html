@@ -263,7 +263,7 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
     var el = document.getElementById('fb-feriado'); if (!el || !window.google) return;
     google.script.run.withSuccessHandler(function(f){
       if (!f) return;
-      el.innerHTML = '<span style="font-size:22px;line-height:1">📅</span><span><strong>Hoje é feriado</strong>: ' + String(f.nome).replace(/[<>&]/g,'') + (f.abrangencia ? ' <span style="font-weight:500;opacity:.8">(' + String(f.abrangencia).replace(/[<>&]/g,'') + ')</span>' : '') + '<br><span style="font-weight:500">A fila é dividida igualmente entre os atendentes conectados no Digisac.</span></span>';
+      el.innerHTML = '<span style="font-size:22px;line-height:1">📅</span><span><strong>Hoje é feriado</strong>: ' + String(f.nome).replace(/[<>&]/g,'') + (f.abrangencia ? ' <span style="font-weight:500;opacity:.8">(' + String(f.abrangencia).replace(/[<>&]/g,'') + ')</span>' : '') + '<br><span style="font-weight:500">A fila é dividida igualmente entre os atendentes logados no Digisac e há pelo menos 20 minutos interagindo com leads.</span></span>';
       el.style.display = 'flex';
     }).feriadoHoje();
   }
@@ -437,7 +437,7 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
     <p><b>Atendidos de dias anteriores</b>: leads respondidos no período que tinham sido recebidos antes dele. Por isso um comercial pode ter mais atendidos que recebidos no dia.</p>
     <p><b>Disponibilidade</b>: o botão de cada cartão tira ou devolve o atendente à distribuição. Indisponível (💤), ele não recebe leads novos e os leads dele que ainda esperam a primeira resposta vão para os outros. Ao ficar indisponível, ele escolhe a quantidade de dias ou Férias (30 dias) e volta sozinho no dia seguinte ao fim do prazo.</p>
     <p><b>Redistribuição</b>: lead que falou das 08:00 às 17:00 de dia útil vai para outro comercial disponível depois de 30 min sem resposta; o que falou das 17:01 às 07:59, no fim de semana ou em feriado, depois de 1 h 50 min. A distribuição e a contagem correm das 08:00 às 17:00 dos dias úteis e ficam congeladas no almoço (12:00 às 13:00), quando a Fila Comercial também não transfere leads. Ao ser redistribuído, o lead passa a contar como recebido pelo novo comercial.</p>
-    <p><b>Plantão (sábado e domingo)</b>: conta como conectado o atendente logado no Digisac que está há pelo menos 20 minutos trocando mensagens com leads, de qualquer fila. Uma pausa de mais de 30 minutos recomeça a contagem.</p>
+    <p><b>Plantão (sábado, domingo e feriado)</b>: conta como conectado o atendente logado no Digisac que está há pelo menos 20 minutos trocando mensagens com leads, de qualquer fila. Uma pausa de mais de 30 minutos recomeça a contagem.</p>
     <p><b>CRM</b>: o lead entra quando o comercial envia a primeira mensagem. As mensagens-padrão do escritório mudam a situação sozinhas; proposta sem nenhuma interação por 24 horas vira "Retornar contato". A mudança manual vale até a próxima mensagem-padrão. Rankings e relatórios contam cada lead uma vez por situação, por departamento, no período.</p>
     <p><b>Concurso e demanda</b>: lidos de todas as mensagens escritas pelo lead e relidos por 24 horas, para corrigir a classificação quando ele explica melhor o caso.</p>
     <p><b>Média de atendidos por dia</b>: atendidos no período divididos pelos dias já decorridos dele (no filtro Dia, é o próprio número do dia).</p>
