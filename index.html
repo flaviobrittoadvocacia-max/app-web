@@ -238,10 +238,10 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
         return function(f){ var n={}; for (var x in h) n[x]=h[x]; n[k]=f; return embrulhar(t[k](f), n); };
       }
       if (k==='alterarDisponibilidade') {
-        return function(dep, novo){
+        return function(dep, novo, dias, motivo){
           modalPin(dep, function(pin){
             if (pin===null) { if (h.withFailureHandler) h.withFailureHandler(new Error('Alteração cancelada.')); return; }
-            t.alterarDisponibilidade(dep, novo, pin);
+            t.alterarDisponibilidade(dep, novo, pin, dias, motivo);
           });
         };
       }
@@ -271,6 +271,7 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
   document.addEventListener('DOMContentLoaded', function(){ instalar(); feriado(); });
 })();
 </script>
+<link rel="stylesheet" href="crm.css?v=1">
 </head>
 <body>
 <div class="pc-wrap">
@@ -290,8 +291,10 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
   </div>
 
   <nav class="fb-tabs" role="tablist" aria-label="Seções do painel">
-    <button type="button" role="tab" id="aba-visao" data-tab="visao-geral" aria-selected="true">Visão geral</button>
-    <button type="button" role="tab" id="aba-fechamento" data-tab="fechamento-chamados" aria-selected="false">Atendidos e chamados</button>
+    <button type="button" role="tab" id="aba-visao" data-tab="visao-geral" aria-selected="true">Visão Geral - Distribuição</button>
+    <button type="button" role="tab" id="aba-fechamento" data-tab="fechamento-chamados" aria-selected="false">Atendidos e Chamados</button>
+    <button type="button" role="tab" id="aba-crm" data-tab="crm" aria-selected="false">CRM</button>
+    <button type="button" role="tab" id="aba-visao-crm" data-tab="visao-crm" aria-selected="false">Visão Geral - CRM</button>
   </nav>
 
   <section class="pc-tab" id="visao-geral" role="tabpanel" aria-labelledby="aba-visao">
@@ -335,7 +338,7 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
       <div class="pc-card"><span class="lbl">Leads recebidos</span><span class="val" data-draw="k-recebidos">—</span><span class="note">entraram em um dos 4 departamentos</span></div>
       <div class="pc-card"><span class="lbl">Leads atendidos</span><span class="val" data-draw="k-atendidos">—</span><span class="note">o comercial enviou a primeira resposta</span></div>
       <div class="pc-card"><span class="lbl">Ainda sem resposta</span><span class="val" data-draw="k-aguardando">—</span><span class="note">recebidos no período e não respondidos</span></div>
-      <div class="pc-card"><span class="lbl">Tempo médio até a 1ª resposta</span><span class="val" data-draw="k-acolhimento">—</span><span class="note">da transferência ao departamento até a primeira mensagem do comercial</span></div>
+      <div class="pc-card"><span class="lbl">Tempo médio até a 1ª resposta</span><span class="val" data-draw="k-acolhimento">—</span><span class="note">da transferência ao departamento até a primeira mensagem; dias úteis, 08:00 às 17:00, sem o almoço</span></div>
       <div class="pc-card"><span class="lbl">Média de atendidos por dia</span><span class="val" data-draw="k-media">—</span><span class="note">soma dos 4 departamentos</span></div>
     </div>
   </section>
@@ -375,6 +378,32 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
   </section>
   </section>
 
+  <section class="pc-tab" id="crm" role="tabpanel" aria-labelledby="aba-crm" hidden>
+    <p class="crm-aviso" id="crm-aviso" role="status"></p>
+    <div id="crm-corpo" style="display:flex;flex-direction:column;gap:16px;min-width:0"></div>
+  </section>
+
+  <section class="pc-tab" id="visao-crm" role="tabpanel" aria-labelledby="aba-visao-crm" hidden>
+  <section class="pc-sec">
+    <h2>Top 3 Concursos</h2>
+    <p class="desc">Concursos com mais propostas encaminhadas no período escolhido no topo da página.</p>
+    <div id="crm-top"></div>
+  </section>
+  <section class="pc-sec">
+    <h2>Desempenho por Departamento</h2>
+    <p class="desc">Quantos leads de cada atendente passaram pela situação escolhida no período.</p>
+    <div id="crm-filtro" style="margin-bottom:16px"></div>
+    <div class="fb-agents" id="crm-cards" style="min-height:0"></div>
+  </section>
+  <section class="pc-sec">
+    <h2>Relatórios gerenciais</h2>
+    <div class="crm-chat">
+      <div class="crm-msgs" id="crm-msgs" aria-live="polite"></div>
+      <form class="crm-form" id="crm-form"><input id="crm-q" type="text" maxlength="300" autocomplete="off" aria-label="Pedido de relatório" placeholder="Ex.: propostas encaminhadas por atendente em dezembro"><button type="submit">Enviar</button></form>
+    </div>
+  </section>
+  </section>
+
   <header class="pc-head fb-band">
     <div class="fb-brand">
       <svg class="fb-mark" viewBox="350 190 525 600" role="img" aria-label="Marca Flávio Britto Advocacia Especializada">
@@ -404,10 +433,12 @@ details.pc-def p { font-size: var(--cds-font-size-caption); color: var(--color-f
   <details class="pc-def">
     <summary>Como cada número é calculado</summary>
     <p><b>Recebido</b>: o lead foi transferido da Fila Comercial para um dos quatro departamentos no período. Cada departamento tem um único atendente, então o lead passa a ser dele no momento da transferência.</p>
-    <p><b>Atendido</b>: o comercial enviou a primeira mensagem ao lead no período. O tempo até a 1ª resposta vai da transferência até essa mensagem.</p>
+    <p><b>Atendido</b>: o comercial enviou a primeira mensagem ao lead no período. O tempo até a 1ª resposta vai da transferência até essa mensagem e conta só dias úteis, das 08:00 às 17:00, com pausa das 12:00 às 13:00. Respostas dadas inteiramente fora desse horário não entram na média.</p>
     <p><b>Atendidos de dias anteriores</b>: leads respondidos no período que tinham sido recebidos antes dele. Por isso um comercial pode ter mais atendidos que recebidos no dia.</p>
-    <p><b>Disponibilidade</b>: o botão de cada cartão tira ou devolve o atendente à distribuição. Indisponível (💤), ele não recebe leads novos e os leads dele que ainda esperam a primeira resposta vão para os outros.</p>
-    <p><b>Redistribuição</b>: lead sem resposta por 1 h 50 min vai para outro comercial disponível. Só conta o tempo entre 08:00 e 18:00; das 18:00 às 08:00 a contagem fica congelada. Ao ser redistribuído, o lead passa a contar como recebido pelo novo comercial.</p>
+    <p><b>Disponibilidade</b>: o botão de cada cartão tira ou devolve o atendente à distribuição. Indisponível (💤), ele não recebe leads novos e os leads dele que ainda esperam a primeira resposta vão para os outros. Ao ficar indisponível, ele escolhe a quantidade de dias ou Férias (30 dias) e volta sozinho no dia seguinte ao fim do prazo.</p>
+    <p><b>Redistribuição</b>: lead que falou das 08:00 às 17:00 de dia útil vai para outro comercial disponível depois de 30 min sem resposta; o que falou das 17:01 às 07:59, no fim de semana ou em feriado, depois de 1 h 50 min. A contagem corre das 08:00 às 18:00 dos dias úteis e fica congelada no almoço (12:00 às 13:00), quando a Fila Comercial também não transfere leads. Ao ser redistribuído, o lead passa a contar como recebido pelo novo comercial.</p>
+    <p><b>Plantão (sábado e domingo)</b>: conta como conectado o atendente logado no Digisac que está há pelo menos 20 minutos trocando mensagens com leads, de qualquer fila. Uma pausa de mais de 30 minutos recomeça a contagem.</p>
+    <p><b>CRM</b>: o lead entra quando o comercial envia a primeira mensagem. As mensagens-padrão do escritório mudam a situação sozinhas; proposta sem nenhuma interação por 24 horas vira "Retornar contato". A mudança manual vale até a próxima mensagem-padrão. Rankings e relatórios contam cada lead uma vez por situação, por departamento, no período.</p>
     <p><b>Concurso e demanda</b>: lidos de todas as mensagens escritas pelo lead e relidos por 24 horas, para corrigir a classificação quando ele explica melhor o caso.</p>
     <p><b>Média de atendidos por dia</b>: atendidos no período divididos pelos dias já decorridos dele (no filtro Dia, é o próprio número do dia).</p>
     <p>Dias, semanas (segunda a domingo) e meses seguem o horário de Brasília.</p>
@@ -501,8 +532,27 @@ window.crm = (() => {
     return (j.ini === hoje() ? 'hoje, ' : '') + dm(j.ini) + '/' + j.ini.slice(0, 4);
   };
   const hora = (iso) => { const x = new Date(Date.parse(iso) - OFF).toISOString(); return x.slice(8, 10) + '/' + x.slice(5, 7) + ' ' + x.slice(11, 16); };
+  // Tempo de resposta: só dias úteis, das 08:00 às 17:00, sem o almoço (12:00 às 13:00).
+  const feriados = {};
+  const FAIXAS = [[8, 12], [13, 17]];
+  const util = (d) => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6 && !feriados[d]; };
+  const uteis = (a, b) => {
+    if (!a || !b) return null;
+    const A = Date.parse(a), B = Date.parse(b);
+    if (!(B >= A)) return null;
+    let t = 0;
+    for (let d = dk(a); d <= dk(b); d = addDias(d, 1)) {
+      if (!util(d)) continue;
+      const base = Date.parse(d + 'T00:00:00Z') + OFF;
+      FAIXAS.forEach(([i, f]) => { const x = Math.max(A, base + i * 3600e3), y = Math.min(B, base + f * 3600e3); if (y > x) t += y - x; });
+    }
+    return t / 60000;
+  };
+  const noHorario = (iso) => { const h = (Date.parse(iso) - OFF - Date.parse(dk(iso) + 'T00:00:00Z')) / 3600e3; return util(dk(iso)) && FAIXAS.some(([i, f]) => h >= i && h <= f); };
+  // Resposta dada inteira fora do horário não entra na média (devolve null).
+  const tempoResposta = (a, b) => { const m = uteis(a, b); return m == null || (m === 0 && !(noHorario(a) && noHorario(b))) ? null : m; };
   const valido = (m) => m != null && isFinite(m) && m >= 0;
-  return { dk, hoje, addDias, inicioSemana, janela, dentro, diasDecorridos, minutos, media, fmtMin, dm, nomeMes, rotulo, hora, valido };
+  return { dk, hoje, addDias, inicioSemana, janela, dentro, diasDecorridos, minutos, media, fmtMin, dm, nomeMes, rotulo, hora, valido, uteis, tempoResposta, feriados };
 })();
 
 dash.loader('chamados', {
@@ -524,7 +574,8 @@ dash.loader('disponibilidade', {
     const rows = values.slice(1).map((v, i) => ({
       departamento: v[0] == null || v[0] === '' ? null : String(v[0]),
       atendente: v[1] == null ? null : String(v[1]),
-      disponivel: String(v[2] || 'SIM').trim().toUpperCase().replace('Ã', 'A') !== 'NAO' ? 'SIM' : 'NÃO',
+      disponivel: String(v[2] || 'SIM').trim().toUpperCase().replace('Ã', 'A') !== 'NAO' || (/^\d{4}-\d{2}-\d{2}$/.test(v[4] || '') && crm.hoje() > v[4]) ? 'SIM' : 'NÃO',
+      ate: v[4] || '', motivo: v[5] || '',
       alterado_em: v[3] == null || v[3] === '' ? null : String(v[3]),
       linha: i + 2,
     })).filter((r) => r.departamento);
@@ -550,7 +601,7 @@ dash.calc('porDepto', {
       const doDepto = chamados.filter((c) => c.departamento === d.departamento);
       const recebidos = doDepto.filter((c) => crm.dentro(crm.dk(c.entrada_depto_em), j));
       const atendidos = doDepto.filter((c) => crm.dentro(crm.dk(c.primeira_resposta_em), j));
-      const tR = crm.media(atendidos.map((c) => crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
+      const tR = crm.media(atendidos.map((c) => crm.tempoResposta(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
       return {
         departamento: d.departamento,
         atendente: d.atendente,
@@ -573,7 +624,7 @@ dash.calc('resumo', {
     const j = crm.janela(p.periodo, p.ref);
     const dias = crm.diasDecorridos(j);
     const resp = chamados.filter((c) => crm.dentro(crm.dk(c.primeira_resposta_em), j));
-    const tR = crm.media(resp.map((c) => crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
+    const tR = crm.media(resp.map((c) => crm.tempoResposta(c.entrada_depto_em, c.primeira_resposta_em)).filter(crm.valido));
     const soma = (k) => (porDepto || []).reduce((s, r) => s + r[k], 0);
     const atendidos = soma('atendidos');
     const ordenado = [...(porDepto || [])].sort((a, b) => b.atendidos - a.atendidos);
@@ -665,8 +716,8 @@ dash.calc('lista', {
         departamento: c.departamento + ' (' + c.atendente + ')',
         entrada: crm.hora(c.entrada_depto_em),
         situacao: c.primeira_resposta_em ? 'Atendido' : c.encerrado_em ? 'Encerrado sem resposta' : 'Aguardando resposta',
-        acolhimento: c.primeira_resposta_em ? crm.fmtMin(crm.minutos(c.entrada_depto_em, c.primeira_resposta_em)) : c.encerrado_em ? 'encerrado ' + crm.hora(c.encerrado_em) : 'esperando há ' + crm.fmtMin(crm.minutos(c.entrada_depto_em, new Date().toISOString())),
-        espera_min: !c.primeira_resposta_em && c.encerrado_em ? null : Math.round(crm.minutos(c.entrada_depto_em, c.primeira_resposta_em || new Date().toISOString())),
+        acolhimento: c.primeira_resposta_em ? (crm.tempoResposta(c.entrada_depto_em, c.primeira_resposta_em) == null ? 'fora do horário' : crm.fmtMin(crm.tempoResposta(c.entrada_depto_em, c.primeira_resposta_em))) : c.encerrado_em ? 'encerrado ' + crm.hora(c.encerrado_em) : 'esperando há ' + crm.fmtMin(crm.uteis(c.entrada_depto_em, new Date().toISOString())),
+        espera_min: c.primeira_resposta_em ? crm.tempoResposta(c.entrada_depto_em, c.primeira_resposta_em) : c.encerrado_em ? null : crm.uteis(c.entrada_depto_em, new Date().toISOString()),
         origem: c.origem,
         concurso: c.concurso,
         demanda: c.demanda,
@@ -697,6 +748,7 @@ dash.calc('lista', {
       b.setAttribute('aria-selected', String(b.dataset.tab === id));
       b.tabIndex = b.dataset.tab === id ? 0 : -1;
     });
+    if (window.crmTela) window.crmTela(id);
   };
   document.querySelectorAll('[data-top]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-top]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -788,8 +840,8 @@ dash.calc('lista', {
     });
   });
 
-  const salvarDisp = (departamento, novo) => new Promise((ok, erro) => {
-    google.script.run.withSuccessHandler(ok).withFailureHandler(erro).alterarDisponibilidade(departamento, novo);
+  const salvarDisp = (departamento, novo, dias, motivo) => new Promise((ok, erro) => {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(erro).alterarDisponibilidade(departamento, novo, dias, motivo);
   });
 
   dash.draw('cards-depto', (el) => {
@@ -829,7 +881,7 @@ dash.calc('lista', {
       const zzz = el_('div', 'fb-zzz');
       zzz.setAttribute('aria-hidden', 'true');
       ['z', 'z', 'Z'].forEach((z) => zzz.append(el_('span', '', z)));
-      const btn = el_('button', 'fb-disp', dormindo ? '💤 Indisponível' : '✅ Disponível');
+      const btn = el_('button', 'fb-disp', dormindo ? '💤 ' + (st.motivo === 'Férias' ? 'Férias' : 'Indisponível') + (st.ate ? ' até ' + crm.dm(st.ate) : '') : '✅ Disponível');
       btn.type = 'button';
       btn.setAttribute('aria-pressed', String(!dormindo));
       btn.title = dormindo ? 'Clique para voltar a receber leads' : 'Clique para tirar ' + r.atendente + ' da distribuição: os leads dele que ainda esperam resposta vão para os outros';
@@ -838,14 +890,16 @@ dash.calc('lista', {
       if (!st) btn.disabled = true;
       btn.addEventListener('click', async () => {
         if (!st) return;
+        const per = dormindo ? {} : await escolherIndisponibilidade(r.atendente);
+        if (!per) return;
         btn.disabled = true;
         msg.textContent = 'Salvando…';
         try {
-          await salvarDisp(r.departamento, dormindo ? 'SIM' : 'NÃO');
+          await salvarDisp(r.departamento, dormindo ? 'SIM' : 'NÃO', per.dias, per.motivo);
           msg.textContent = '';
           dash.refresh('disponibilidade');
         } catch (e) {
-          msg.textContent = 'Não foi possível salvar agora. Tente de novo.';
+          msg.textContent = (e && e.message) || 'Não foi possível salvar agora. Tente de novo.';
           btn.disabled = false;
         }
       });
@@ -968,6 +1022,7 @@ dash.calc('lista', {
         ocupado = false;
         dash.definir('chamados', { values: d.chamados });
         dash.definir('disponibilidade', { values: d.disponibilidade });
+        (d.feriados || []).slice(1).forEach((f) => { const m = String(f[0] || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/), k = m ? m[3] + '-' + m[2] + '-' + m[1] : String(f[0] || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(k)) crm.feriados[k] = 1; });
         live.classList.remove('erro');
         texto.textContent = 'Ao vivo · atualizado às ' + hhmm();
         dash.render();
@@ -987,5 +1042,6 @@ dash.calc('lista', {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.carregarPainel(); });
 })();
 </script>
+<script src="crm.js?v=1"></script>
 </body>
 </html>
